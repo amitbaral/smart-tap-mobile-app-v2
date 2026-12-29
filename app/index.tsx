@@ -1,3 +1,5 @@
+import { GlassCard } from "@/components/ui/glass-card";
+import { ScreenBackground } from "@/components/ui/screen-background";
 import { nfcService } from "@/lib/nfc";
 import { supabase } from "@/lib/supabase";
 import { colors } from "@/theme/colors";
@@ -5,7 +7,6 @@ import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { Stack } from "expo-router";
 import {
-  Building,
   ChevronRight,
   CreditCard,
   IdCard,
@@ -14,10 +15,11 @@ import {
   Radio,
   User,
 } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   RefreshControl,
   ScrollView,
   Text,
@@ -42,7 +44,7 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [writingId, setWritingId] = useState<string | null>(null);
 
-  const fetchProfiles = async () => {
+  const fetchProfiles = useCallback(async () => {
     try {
       setLoading(true);
       const { data: { session } } = await supabase.auth.getSession();
@@ -60,27 +62,36 @@ export default function HomeScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, []);
 
-  useEffect(() => { fetchProfiles(); }, []);
+  useEffect(() => { fetchProfiles(); }, [fetchProfiles]);
 
   const handleSignOut = async () => { await supabase.auth.signOut(); };
 
   const handleWriteTag = async (profile: Profile) => {
     setWritingId(profile.id);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     const result = await nfcService.writeProfileUrl(profile.id);
     if (result.success) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Alert.alert("Success", `Tag updated for ${profile.first_name}!`);
     } else if (result.error !== "Write cancelled.") {
-      Alert.alert("NFC Error", result.error || "Failed to write tag.");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      if (result.nfcDisabled && Platform.OS === "android") {
+        Alert.alert("NFC Disabled", result.error, [
+          { text: "Cancel", style: "cancel" },
+          { text: "Open Settings", onPress: () => nfcService.openSettings() },
+        ]);
+      } else {
+        Alert.alert("NFC Error", result.error || "Failed to write tag.");
+      }
     }
     setWritingId(null);
   };
 
   if (loading && !refreshing) {
     return (
-      <View style={{ flex:1, backgroundColor:colors.bg, justifyContent:"center", alignItems:"center", gap:12 }}>
+      <View style={{ flex:1, justifyContent:"center", alignItems:"center", gap:12 }}>
+        <ScreenBackground />
         <ActivityIndicator size="large" color={colors.accent} />
         <Text style={{ color:colors.secondaryLabel, fontSize:15 }}>Fetching your SmartTap profiles…</Text>
       </View>
@@ -93,16 +104,21 @@ export default function HomeScreen() {
         options={{
           title: "My SmartTap Cards",
           headerRight: () => (
-            <TouchableOpacity
-              onPress={handleSignOut}
-              style={{ width:36, height:36, borderRadius:18, backgroundColor:colors.card, justifyContent:"center", alignItems:"center" }}
-              activeOpacity={0.7}
-            >
-              <LogOut size={18} color={colors.danger} />
+            <TouchableOpacity onPress={handleSignOut} activeOpacity={0.7}>
+              <GlassCard
+                style={{ width:36, height:36, borderRadius:18, borderCurve:"continuous", overflow:"hidden", justifyContent:"center", alignItems:"center" }}
+                glassEffectStyle="clear"
+                tintColor="rgba(255,59,48,0.18)"
+                fallbackColor={colors.card}
+                fallbackBorderColor={null}
+              >
+                <LogOut size={18} color={colors.danger} />
+              </GlassCard>
             </TouchableOpacity>
           ),
         }}
       />
+      <ScreenBackground />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ padding:16, gap:14, paddingBottom:40 }}
@@ -128,17 +144,14 @@ export default function HomeScreen() {
                   onPress={() => handleWriteTag(profile)}
                   disabled={!!writingId && !isWriting}
                   style={{
-                    backgroundColor:colors.card,
                     borderRadius:16,
                     borderCurve:"continuous",
-                    borderWidth:1,
-                    borderColor:colors.cardBorder,
-                    padding:16,
-                    gap:12,
+                    overflow:"hidden",
                     opacity:!!writingId && !isWriting ? 0.5 : 1,
                     boxShadow:"0 4px 16px rgba(0,0,0,0.3)",
                   }}
                 >
+                  <GlassCard style={{ padding:16, gap:12 }} isInteractive>
                   <View style={{ flexDirection:"row", justifyContent:"space-between", alignItems:"center" }}>
                     <View style={{ flexDirection:"row", gap:12, alignItems:"center", flex:1 }}>
                       <View style={{ width:48, height:48, borderRadius:24, backgroundColor:colors.separator, overflow:"hidden" }}>
@@ -159,12 +172,12 @@ export default function HomeScreen() {
                         )}
                       </View>
                     </View>
-                    <View style={{ flexDirection:"row", alignItems:"center", gap:5, backgroundColor:isWriting?"rgba(52,199,89,0.12)":colors.separator, paddingHorizontal:10, paddingVertical:5, borderRadius:12, borderCurve:"continuous" }}>
+                    <GlassCard style={{ flexDirection:"row", alignItems:"center", gap:5, paddingHorizontal:10, paddingVertical:5, borderRadius:12, borderCurve:"continuous", overflow:"hidden" }} glassEffectStyle="clear" tintColor={isWriting ? "rgba(52,199,89,0.22)" : undefined} fallbackColor={isWriting?"rgba(52,199,89,0.12)":colors.separator} fallbackBorderColor={null}>
                       <Radio size={14} color={isWriting ? colors.success : colors.secondaryLabel} />
                       <Text style={{ fontSize:12, fontWeight:"600", color:isWriting ? colors.success : colors.secondaryLabel }}>
                         {isWriting ? "Writing…" : "Write NFC"}
                       </Text>
-                    </View>
+                    </GlassCard>
                   </View>
 
                   <View style={{ gap:5 }}>
@@ -172,14 +185,6 @@ export default function HomeScreen() {
                       <Mail size={13} color={colors.tertiaryLabel} />
                       <Text style={{ fontSize:13, color:colors.secondaryLabel }} numberOfLines={1}>{profile.email_address}</Text>
                     </View>
-                    {!!profile.job_title && (
-                      <View style={{ flexDirection:"row", alignItems:"center", gap:6 }}>
-                        <Building size={13} color={colors.tertiaryLabel} />
-                        <Text style={{ fontSize:13, color:colors.secondaryLabel }} numberOfLines={1}>
-                          {profile.job_title}{profile.company_name ? ` @ ${profile.company_name}` : ""}
-                        </Text>
-                      </View>
-                    )}
                     <View style={{ flexDirection:"row", alignItems:"center", gap:6 }}>
                       <IdCard size={13} color={colors.quaternaryLabel} />
                       <Text selectable style={{ fontSize:11, color:colors.quaternaryLabel, fontVariant:["tabular-nums"] }}>{profile.id}</Text>
@@ -190,6 +195,7 @@ export default function HomeScreen() {
                     <Text style={{ fontSize:13, color:colors.secondaryLabel }}>Tap to write NFC tag</Text>
                     <ChevronRight size={16} color={colors.accent} />
                   </View>
+                  </GlassCard>
                 </TouchableOpacity>
               </Animated.View>
             );

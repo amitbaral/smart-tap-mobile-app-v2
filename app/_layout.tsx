@@ -1,3 +1,4 @@
+import { fetchRole, isAdminRole, UserRole } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { Session } from "@supabase/supabase-js";
 import {
@@ -8,27 +9,7 @@ import {
   useSegments,
 } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
-
-export type UserRole = "user" | "social" | "admin" | "super_admin";
-
-const ADMIN_ROLES: UserRole[] = ["super_admin"];
-
-async function fetchRole(session: Session): Promise<UserRole> {
-  // Match web app resolution: app_metadata.role → user_metadata.role → roles table → 'user'
-  const appRole = session.user.app_metadata?.role as UserRole | undefined;
-  if (appRole) return appRole;
-
-  const userMetaRole = session.user.user_metadata?.role as UserRole | undefined;
-  if (userMetaRole) return userMetaRole;
-
-  const { data } = await supabase
-    .from("roles")
-    .select("role")
-    .eq("user_id", session.user.id)
-    .single();
-  return (data?.role as UserRole) ?? "user";
-}
+import { useEffect, useRef, useState } from "react";
 
 export default function RootLayout() {
   const [session, setSession] = useState<Session | null>(null);
@@ -36,28 +17,44 @@ export default function RootLayout() {
   const [initialized, setInitialized] = useState(false);
   const segments = useSegments();
   const router = useRouter();
+  // Guards against out-of-order async role resolution when auth events fire rapidly.
+  const roleRequestRef = useRef(0);
+  const lastUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    // Initial session + role load
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      setSession(session);
-      if (session) {
-        const role = await fetchRole(session);
+    const syncSession = async (nextSession: Session | null) => {
+      setSession(nextSession);
+
+      if (!nextSession) {
+        lastUserIdRef.current = null;
+        setUserRole(null);
+        return;
+      }
+
+      // Same signed-in user (e.g. token refresh): keep the resolved role.
+      if (lastUserIdRef.current === nextSession.user.id) {
+        setUserRole((current) => current ?? "user");
+        return;
+      }
+      lastUserIdRef.current = nextSession.user.id;
+      setUserRole(null);
+
+      const requestId = ++roleRequestRef.current;
+      const role = await fetchRole(nextSession);
+      // Only apply the result if it is still the latest request.
+      if (requestId === roleRequestRef.current && lastUserIdRef.current === nextSession.user.id) {
         setUserRole(role);
       }
-      setInitialized(true);
-    });
+    };
+
+    supabase.auth.getSession().then(({ data: { session } }) =>
+      syncSession(session).finally(() => setInitialized(true))
+    );
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      setSession(session);
-      if (session) {
-        const role = await fetchRole(session);
-        setUserRole(role);
-      } else {
-        setUserRole(null);
-      }
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      void syncSession(nextSession);
     });
 
     return () => {
@@ -70,25 +67,22 @@ export default function RootLayout() {
 
     const isLoginPage = (segments[0] as string) === "login";
     const isAdminPage = (segments[0] as string) === "admin";
-    const isAdmin = userRole !== null && ADMIN_ROLES.includes(userRole);
+    const isPublicPage = (segments[0] as string) === "user";
+    const isAdmin = isAdminRole(userRole);
 
-    console.log("Auth check:", {
-      session: !!session,
-      role: userRole,
-      isAdmin,
-      segments,
-    });
+    // Public digital-card routes (App Clip / shared links) bypass auth entirely.
+    if (isPublicPage) return;
 
     if (!session && !isLoginPage) {
       router.replace("/login");
     } else if (session && isLoginPage) {
-      router.replace({ pathname: isAdmin ? ("/admin" as any) : "/" });
+      router.replace(isAdmin ? "/admin" : "/");
     } else if (session && isAdmin && !isAdminPage) {
-      router.replace({ pathname: "/admin" as any });
+      router.replace("/admin");
     } else if (session && !isAdmin && isAdminPage) {
       router.replace("/");
     }
-  }, [session, userRole, initialized, segments]);
+  }, [session, userRole, initialized, segments, router]);
 
   return (
     <ThemeProvider value={DarkTheme}>
@@ -103,6 +97,7 @@ export default function RootLayout() {
       >
         <Stack.Screen name="index" />
         <Stack.Screen name="login" options={{ headerShown: false }} />
+        <Stack.Screen name="user/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="admin/index" />
         <Stack.Screen name="admin/user/[id]" />
         <Stack.Screen name="admin/user/edit-profile/[profileId]" />

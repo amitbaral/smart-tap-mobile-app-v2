@@ -43,11 +43,22 @@ class NfcService {
     }
   }
 
-  async writeProfileUrl(profileId: string): Promise<{ success: boolean; error?: string }> {
+  async writeProfileUrl(
+    profileId: string
+  ): Promise<{ success: boolean; error?: string; nfcDisabled?: boolean }> {
     if (!this.isSupported || !this.NfcManager) {
-      return { 
-        success: false, 
-        error: 'NFC hardware not detected or unavailable in this environment. Please use a physical device with a Development Build.' 
+      return {
+        success: false,
+        error: 'NFC hardware not detected or unavailable in this environment. Please use a physical device with a Development Build.',
+      };
+    }
+
+    // Pre-flight: on Android the radio can be off even when supported.
+    if (Platform.OS === 'android' && !(await this.isEnabled())) {
+      return {
+        success: false,
+        nfcDisabled: true,
+        error: 'NFC is turned off. Enable it to write tags.',
       };
     }
 

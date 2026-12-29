@@ -9,9 +9,11 @@ import {
   KeyboardAvoidingView, 
   Platform, 
   ScrollView,
-  ActivityIndicator,
-  Alert
+  ActivityIndicator
 } from 'react-native';
+import { GlassCard } from '@/components/ui/glass-card';
+import { ScreenBackground } from '@/components/ui/screen-background';
+import { friendlyAuthError } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Mail, Lock, ChevronRight } from 'lucide-react-native';
@@ -20,25 +22,51 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resetLoading, setResetLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
   async function handleAuth() {
     if (!email || !password) {
-      Alert.alert('Error', 'Please enter both email and password.');
+      setErrorMsg('Enter your email and password.');
       return;
     }
 
+    setErrorMsg(null);
+    setInfoMsg(null);
     setLoading(true);
-    
+
     const { error } = await supabase.auth.signInWithPassword({
-      email,
+      email: email.trim(),
       password,
     });
 
     if (error) {
-      console.error('Auth Error Details:', error);
-      Alert.alert('Authentication Failed', error.message);
+      setErrorMsg(friendlyAuthError(error.message));
     }
     setLoading(false);
+  }
+
+  async function handleForgotPassword() {
+    if (!email) {
+      setErrorMsg('Enter your email address first, then tap "Forgot password?".');
+      return;
+    }
+
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setResetLoading(true);
+
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: 'https://app.smarttap.au/reset-password',
+    });
+
+    if (error) {
+      setErrorMsg(friendlyAuthError(error.message));
+    } else {
+      setInfoMsg('Check your inbox — a password reset link is on its way.');
+    }
+    setResetLoading(false);
   }
 
   return (
@@ -46,6 +74,7 @@ export default function LoginScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={styles.container}
     >
+      <ScreenBackground />
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
           <Image 
@@ -53,44 +82,83 @@ export default function LoginScreen() {
             style={styles.logo}
             resizeMode="contain"
           />
-          <Text style={styles.subtitle}>NFC Business Card Writer</Text>
+          <Text style={styles.subtitle}>Smart Tap · Digital Business Card</Text>
         </View>
 
-        <View style={styles.form}>
+        <GlassCard
+          style={styles.form}
+          glassEffectStyle="regular"
+          fallbackColor="rgba(20,20,24,0.85)"
+          fallbackBorderColor="#242428"
+        >
           <Text style={styles.label}>Welcome Back</Text>
           <Text style={styles.description}>
             Sign in to manage and write your SmartTap NFC tags.
           </Text>
 
-          <View style={styles.inputContainer}>
-            <Mail size={20} color="#666" style={styles.inputIcon} />
+          <GlassCard
+            style={styles.inputContainer}
+            glassEffectStyle="clear"
+            fallbackColor="#1A1A1A"
+            fallbackBorderColor="#333"
+          >
+            <Mail size={20} color="#8a8a8f" style={styles.inputIcon} />
             <TextInput
               style={styles.input}
               placeholder="Email Address"
-              placeholderTextColor="#666"
+              placeholderTextColor="#8a8a8f"
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(t) => { setEmail(t); if (errorMsg) setErrorMsg(null); }}
               autoCapitalize="none"
               keyboardType="email-address"
             />
-          </View>
+          </GlassCard>
 
-          <View style={styles.inputContainer}>
-            <Lock size={20} color="#666" style={styles.inputIcon} />
+          <GlassCard
+            style={styles.inputContainer}
+            glassEffectStyle="clear"
+            fallbackColor="#1A1A1A"
+            fallbackBorderColor="#333"
+          >
+            <Lock size={20} color="#8a8a8f" style={styles.inputIcon} />
             <TextInput
               style={styles.input}
               placeholder="Password"
-              placeholderTextColor="#666"
+              placeholderTextColor="#8a8a8f"
               value={password}
-              onChangeText={setPassword}
+              onChangeText={(t) => { setPassword(t); if (errorMsg) setErrorMsg(null); }}
               secureTextEntry
             />
-          </View>
+          </GlassCard>
+
+          {errorMsg && (
+            <View style={styles.errorBanner}>
+              <Text style={styles.errorText}>{errorMsg}</Text>
+            </View>
+          )}
+
+          {infoMsg && (
+            <View style={styles.infoBanner}>
+              <Text style={styles.infoText}>{infoMsg}</Text>
+            </View>
+          )}
+
+          <TouchableOpacity
+            onPress={handleForgotPassword}
+            disabled={resetLoading}
+            activeOpacity={0.7}
+            style={styles.forgotButton}
+          >
+            <Text style={styles.forgotText}>
+              {resetLoading ? 'Sending reset link…' : 'Forgot password?'}
+            </Text>
+          </TouchableOpacity>
 
           <TouchableOpacity 
             style={styles.button} 
             onPress={handleAuth}
             disabled={loading}
+            activeOpacity={0.85}
           >
             <LinearGradient
               colors={['#4A90E2', '#357ABD']}
@@ -108,7 +176,7 @@ export default function LoginScreen() {
               )}
             </LinearGradient>
           </TouchableOpacity>
-        </View>
+        </GlassCard>
       </ScrollView>
 
       <View style={styles.footer}>
@@ -147,6 +215,10 @@ const styles = StyleSheet.create({
   },
   form: {
     width: '100%',
+    padding: 24,
+    borderRadius: 24,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
   },
   label: {
     color: '#FFF',
@@ -163,10 +235,9 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1A1A1A',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#333',
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
     marginBottom: 16,
     paddingHorizontal: 16,
     height: 56,
@@ -179,9 +250,51 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 16,
   },
+  errorBanner: {
+    backgroundColor: 'rgba(255,59,48,0.12)',
+    borderColor: 'rgba(255,59,48,0.4)',
+    borderWidth: 1,
+    borderRadius: 12,
+    borderCurve: 'continuous',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginTop: 2,
+  },
+  errorText: {
+    color: '#FF6961',
+    fontSize: 13,
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  infoBanner: {
+    backgroundColor: 'rgba(52,199,89,0.12)',
+    borderColor: 'rgba(52,199,89,0.4)',
+    borderWidth: 1,
+    borderRadius: 12,
+    borderCurve: 'continuous',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginTop: 2,
+  },
+  infoText: {
+    color: '#7CE38B',
+    fontSize: 13,
+    fontWeight: '500',
+    textAlign: 'center',
+  },
+  forgotButton: {
+    alignSelf: 'flex-end',
+    marginTop: 10,
+  },
+  forgotText: {
+    color: '#8a8a8f',
+    fontSize: 13,
+    textDecorationLine: 'underline',
+  },
   button: {
     marginTop: 16,
-    borderRadius: 12,
+    borderRadius: 14,
+    borderCurve: 'continuous',
     overflow: 'hidden',
     shadowColor: '#4A90E2',
     shadowOffset: { width: 0, height: 4 },

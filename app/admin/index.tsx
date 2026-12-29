@@ -1,3 +1,5 @@
+import { GlassCard } from "@/components/ui/glass-card";
+import { ScreenBackground } from "@/components/ui/screen-background";
 import { supabase } from "@/lib/supabase";
 import { colors } from "@/theme/colors";
 import { Image } from "expo-image";
@@ -16,17 +18,6 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 
 type Role = "user" | "social" | "admin" | "super_admin";
 
-const ROLE_CONFIG: Record<Role, { label: string; bg: string; text: string }> = {
-  super_admin: {
-    label: "Super Admin",
-    bg: "rgba(255,149,0,0.15)",
-    text: "#FF9500",
-  },
-  admin: { label: "Admin", bg: "rgba(0,122,255,0.15)", text: "#007AFF" },
-  social: { label: "Social", bg: "rgba(52,199,89,0.15)", text: "#34C759" },
-  user: { label: "User", bg: "rgba(142,142,147,0.15)", text: "#8e8e93" },
-};
-
 interface UserSummary {
   user_id: string;
   email: string;
@@ -40,25 +31,6 @@ interface UserSummary {
 }
 
 const PAGE_SIZE = 10;
-
-function RoleBadge({ role }: { role: Role }) {
-  const cfg = ROLE_CONFIG[role] ?? ROLE_CONFIG.user;
-  return (
-    <View
-      style={{
-        backgroundColor: cfg.bg,
-        borderRadius: 6,
-        borderCurve: "continuous",
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-      }}
-    >
-      <Text style={{ color: cfg.text, fontSize: 11, fontWeight: "600" }}>
-        {cfg.label}
-      </Text>
-    </View>
-  );
-}
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -115,12 +87,12 @@ export default function AdminDashboard() {
       <View
         style={{
           flex: 1,
-          backgroundColor: colors.bg,
           justifyContent: "center",
           alignItems: "center",
           gap: 12,
         }}
       >
+        <ScreenBackground />
         <ActivityIndicator size="large" color={colors.accent} />
         <Text style={{ color: colors.secondaryLabel, fontSize: 15 }}>
           Loading users…
@@ -148,21 +120,30 @@ export default function AdminDashboard() {
           headerRight: () => (
             <TouchableOpacity
               onPress={() => supabase.auth.signOut()}
-              style={{
-                width: 36,
-                height: 36,
-                borderRadius: 18,
-                backgroundColor: colors.card,
-                justifyContent: "center",
-                alignItems: "center",
-              }}
               activeOpacity={0.7}
             >
-              <LogOut size={18} color={colors.danger} />
+              <GlassCard
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  borderCurve: "continuous",
+                  overflow: "hidden",
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
+                glassEffectStyle="clear"
+                tintColor="rgba(255,59,48,0.18)"
+                fallbackColor={colors.card}
+                fallbackBorderColor={null}
+              >
+                <LogOut size={18} color={colors.danger} />
+              </GlassCard>
             </TouchableOpacity>
           ),
         }}
       />
+      <ScreenBackground />
       <FlatList
         data={displayedUsers}
         keyExtractor={(item) => item.user_id}
@@ -209,27 +190,28 @@ export default function AdminDashboard() {
           displayCount < filteredUsers.length ? (
             <TouchableOpacity
               style={{
-                alignItems: "center",
-                padding: 14,
                 marginTop: 4,
                 borderRadius: 14,
                 borderCurve: "continuous",
-                backgroundColor: colors.card,
-                borderWidth: 1,
-                borderColor: colors.cardBorder,
+                overflow: "hidden",
               }}
               onPress={() => setDisplayCount((c) => c + PAGE_SIZE)}
               activeOpacity={0.75}
             >
-              <Text
-                style={{
-                  color: colors.accent,
-                  fontSize: 15,
-                  fontWeight: "600",
-                }}
+              <GlassCard
+                style={{ alignItems: "center", padding: 14 }}
+                glassEffectStyle="clear"
               >
-                Load more · {filteredUsers.length - displayCount} remaining
-              </Text>
+                <Text
+                  style={{
+                    color: colors.accent,
+                    fontSize: 15,
+                    fontWeight: "600",
+                  }}
+                >
+                  Load more · {filteredUsers.length - displayCount} remaining
+                </Text>
+              </GlassCard>
             </TouchableOpacity>
           ) : null
         }
@@ -244,18 +226,21 @@ export default function AdminDashboard() {
                 } as any)
               }
               style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 12,
-                backgroundColor: colors.card,
                 borderRadius: 14,
                 borderCurve: "continuous",
-                borderWidth: 1,
-                borderColor: colors.cardBorder,
-                padding: 14,
+                overflow: "hidden",
                 boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
               }}
             >
+              <GlassCard
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 12,
+                  padding: 14,
+                }}
+                isInteractive
+              >
               <View
                 style={{
                   width: 46,
@@ -316,6 +301,7 @@ export default function AdminDashboard() {
                 </Text>
               </View>
               <ChevronRight size={18} color={colors.tertiaryLabel} />
+              </GlassCard>
             </TouchableOpacity>
           </Animated.View>
         )}

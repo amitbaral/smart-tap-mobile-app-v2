@@ -2,18 +2,23 @@
   "expo": {
     "name": "Smart Tap",
     "slug": "smarttap-nfc-writer",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./assets/branding/app_icon.png",
     "scheme": "smarttap-nfc",
     "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "au.com.smarttap.nfcwriter",
       "entitlements": {
-        "com.apple.developer.nfc.readersession.formats": ["TAG"]
+        "com.apple.developer.nfc.readersession.formats": [
+          "TAG"
+        ]
       },
       "infoPlist": {
+        "CFBundleDisplayName": "Smart Tap",
+        "CFBundleName": "Smart Tap",
         "NFCReaderUsageDescription": "This app uses NFC to write your profile URL to SmartTap business cards.",
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -24,7 +29,11 @@
         "foregroundImage": "./assets/branding/app_icon.png",
         "backgroundColor": "#121212"
       },
-      "permissions": ["NFC", "android.permission.NFC"]
+      "permissions": [
+        "NFC",
+        "android.permission.NFC"
+      ],
+      "edgeToEdgeEnabled": true
     },
     "plugins": [
       "expo-router",
@@ -44,16 +53,15 @@
           "includeNdefEntitlement": false
         }
       ],
-      "expo-font",
-      "expo-web-browser",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Allow Smart Tap to save business cards to your contacts."
+        }
+      ],
       "expo-image",
       "expo-status-bar",
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "Allow Smart Tap to access your photo library to upload profile and cover photos."
-        }
-      ]
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,

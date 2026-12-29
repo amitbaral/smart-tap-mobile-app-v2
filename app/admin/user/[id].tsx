@@ -1,3 +1,5 @@
+import { GlassCard } from "@/components/ui/glass-card";
+import { ScreenBackground } from "@/components/ui/screen-background";
 import { nfcService } from "@/lib/nfc";
 import { supabase } from "@/lib/supabase";
 import { colors } from "@/theme/colors";
@@ -5,7 +7,7 @@ import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Building, CreditCard, Edit, IdCard, Mail, Radio, User } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -54,7 +56,7 @@ export default function AdminUserProfiles() {
   const [refreshing, setRefreshing] = useState(false);
   const [writingId, setWritingId] = useState<string | null>(null);
 
-  const fetchProfiles = async () => {
+  const fetchProfiles = useCallback(async () => {
     if (!userId) return;
     try {
       const [profilesRes, roleRes] = await Promise.all([
@@ -73,9 +75,9 @@ export default function AdminUserProfiles() {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, [userId]);
 
-  useEffect(() => { fetchProfiles(); }, [userId]);
+  useEffect(() => { fetchProfiles(); }, [fetchProfiles]);
 
   const handleWriteTag = async (profile: Profile) => {
     setWritingId(profile.id);
@@ -99,7 +101,8 @@ export default function AdminUserProfiles() {
 
   if (loading && !refreshing) {
     return (
-      <View style={{ flex:1, backgroundColor:colors.bg, justifyContent:"center", alignItems:"center", gap:12 }}>
+      <View style={{ flex:1, justifyContent:"center", alignItems:"center", gap:12 }}>
+        <ScreenBackground />
         <ActivityIndicator size="large" color={colors.accent} />
         <Text style={{ color:colors.secondaryLabel, fontSize:15 }}>Loading profiles…</Text>
       </View>
@@ -126,6 +129,7 @@ export default function AdminUserProfiles() {
           ),
         }}
       />
+      <ScreenBackground />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ padding:16, gap:14, paddingBottom:40 }}
@@ -150,7 +154,7 @@ export default function AdminUserProfiles() {
             const isWriting = writingId === profile.id;
             return (
               <Animated.View key={profile.id} entering={FadeInDown.delay(index * 60).springify()}>
-                <View style={{ backgroundColor:colors.card, borderRadius:16, borderCurve:"continuous", borderWidth:1, borderColor:colors.cardBorder, overflow:"hidden", boxShadow:"0 4px 16px rgba(0,0,0,0.3)" }}>
+                <GlassCard style={{ borderRadius:16, borderCurve:"continuous", overflow:"hidden", boxShadow:"0 4px 16px rgba(0,0,0,0.3)" }}>
 
                   {/* Profile header */}
                   <View style={{ padding:16, flexDirection:"row", alignItems:"center", gap:12 }}>
@@ -213,7 +217,7 @@ export default function AdminUserProfiles() {
                       </Text>
                     </TouchableOpacity>
                   </View>
-                </View>
+                </GlassCard>
               </Animated.View>
             );
           })

@@ -1,9 +1,10 @@
+import { ScreenBackground } from "@/components/ui/screen-background";
 import { pickImage } from "@/lib/pickImage";
 import { supabase } from "@/lib/supabase";
 import { colors } from "@/theme/colors";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { Check, Edit2, Plus, Trash2, X } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -189,12 +190,12 @@ export default function AdminEditProfile() {
   const [colorDraft, setColorDraft] = useState("");
   const [colorHexInput, setColorHexInput] = useState("");
 
-  const goBack = () => {
+  const goBack = useCallback(() => {
     if (router.canGoBack()) router.back();
-    else router.replace("/admin" as any);
-  };
+    else router.replace("/admin");
+  }, [router]);
 
-  const loadProfile = async () => {
+  const loadProfile = useCallback(async () => {
     if (!profileId) return;
     try {
       const [profileRes, appearanceRes, productsRes, socialRes, servicesRes, quickRes, sectionsRes] =
@@ -254,11 +255,11 @@ export default function AdminEditProfile() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [profileId, goBack]);
 
   useEffect(() => {
     loadProfile();
-  }, [profileId]);
+  }, [loadProfile]);
 
   const setField =
     <K extends keyof ProfileForm>(key: K) =>
@@ -472,12 +473,12 @@ export default function AdminEditProfile() {
       <View
         style={{
           flex: 1,
-          backgroundColor: colors.bg,
           justifyContent: "center",
           alignItems: "center",
           gap: 12,
         }}
       >
+        <ScreenBackground />
         <ActivityIndicator size="large" color={colors.accent} />
         <Text style={{ color: colors.secondaryLabel, fontSize: 15 }}>
           Loading profile…
@@ -538,10 +539,11 @@ export default function AdminEditProfile() {
       />
 
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
+        style={{ flex: 1, backgroundColor: "#0a0a0a" }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
         keyboardVerticalOffset={10}
       >
+        <ScreenBackground />
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={styles.scrollContent}
@@ -650,8 +652,8 @@ export default function AdminEditProfile() {
             <Divider />
             <FieldRow
               label="Street Line 2"
-              value={form.street2}
-              onChange={setField("street2")}
+              value={form.street}
+              onChange={setField("street")}
               autoCapitalize="words"
             />
             <Divider />
@@ -688,18 +690,12 @@ export default function AdminEditProfile() {
           {/* ══ COMPANY ════════════════════════════════════ */}
           <SectionLabel>COMPANY INFORMATION</SectionLabel>
           <View style={styles.section}>
-            <ToggleRow
-              label="Show Company Info"
-              value={form.show_company_info}
-              onValueChange={setField("show_company_info")}
-              isFirst
-            />
-            <Divider />
             <FieldRow
               label="Company Name"
               value={form.company_name}
               onChange={setField("company_name")}
               autoCapitalize="words"
+              isFirst
             />
             <Divider />
             <FieldRow
@@ -1377,14 +1373,14 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   section: {
-    backgroundColor: "#1c1c1e",
+    backgroundColor: "rgba(28,28,30,0.72)",
     borderRadius: 14,
     overflow: "hidden",
     borderWidth: 1,
-    borderColor: "#2c2c2e",
+    borderColor: "rgba(255,255,255,0.08)",
   },
   fieldRow: {
-    backgroundColor: "#1c1c1e",
+    backgroundColor: "transparent",
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
